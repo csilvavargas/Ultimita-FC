@@ -109,9 +109,8 @@ label.tick.me{background:var(--tint)}
 <div class="card" id="p-instr" hidden></div>
 </section>
 <section class="sec" id="s-tabla" hidden>
-<h2>Tabla de posiciones</h2><p class="mut" id="t-cap"></p>
-<div class="card" id="t-tabla"></div>
-<h2 id="c-h" hidden>Copa de Oro</h2><div id="t-copa"></div>
+<h2 id="c-h">Copa de Oro · Resultados cuartos de final</h2>
+<div id="t-copa"></div>
 <h2>Fixture</h2>
 <div id="t-fix"></div>
 </section>
@@ -130,7 +129,7 @@ label.tick.me{background:var(--tint)}
 <div id="j-list"></div>
 </section>
 </main>
-<nav><button data-s="partido" class="on">Partido</button><button data-s="tabla">Tabla</button><button data-s="asist">Asistencia</button><button data-s="jugadas">Jugadas</button></nav>
+<nav><button data-s="partido" class="on">Partido</button><button data-s="tabla">Copa</button><button data-s="asist">Asistencia</button><button data-s="jugadas">Jugadas</button></nav>
 <div id="toast" class="toast" role="status" hidden></div>
 
 <!-- Datos: se actualizan editando cada bloque -->
@@ -174,12 +173,18 @@ function norm(p,i){
  if(!o.b)delete o.b;if(!o.L)delete o.L;if(!o.LB)delete o.LB;
  return o}
 const shape=s=>{const d=s.split('-').map(Number);return d.flatMap((n,k)=>Array.from({length:n},(_,i)=>[(i+1)/(n+1),.07+k*(.55/Math.max(1,d.length-1))]))};
+/* Rival por fase: con balón nuestro defiende (bloque bajo/medio); sin balón nuestro ataca (líneas más arriba) */
+const NIV={of:{gk:.06,d:.18,f:.46},df:{gk:.10,d:.34,f:.64}};
+const shapeP=(s,m)=>{const d=s.split('-').map(Number),n=d.length,v=NIV[m]||NIV.of;
+ return d.flatMap((c,k)=>{const y=k===0?v.gk:(n<=2?v.d:v.d+(k-1)*(v.f-v.d)/(n-2));return Array.from({length:c},(_,i)=>[(i+1)/(c+1),y])})};
+const rvNorm=r=>(r&&!Array.isArray(r)&&typeof r==='object')?{of:r.of||null,df:r.df||null}:{of:null,df:null};
+const rvGet=m=>{const b=shapeP(fin.esq,m),c=S.rv[m];return c&&c.length===b.length?c:b};
 const CAT=[['def','Fase defensiva'],['of','Fase ofensiva'],['bas','Basculaciones'],['bd','Balón detenido']];
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const dseg=(x,y,m)=>{const[a,b,c,d]=m,dx=c-a,dy=d-b,t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-(a+t*dx),y-(b+t*dy))};
 try{yo=localStorage.getItem('ult_yo')||''}catch(e){}
 ED=yo==='dt';
-const S={asig:{...fin.asig},rv:null,pos:{of:null,df:null},asist:clone(asist.sesiones||[]),jugadas:(extra.length?extra:BUILT).map(norm)};
+const S={asig:{...fin.asig},rv:{of:null,df:null},pos:{of:null,df:null},asist:clone(asist.sesiones||[]),jugadas:(extra.length?extra:BUILT).map(norm)};
 const pick=()=>({fin:{...fin,asig:S.asig},asig:S.asig,rv:S.rv,pos:S.pos,asist:S.asist,jugadas:S.jugadas});
 const flash=t=>{const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(flash.t);flash.t=setTimeout(()=>e.hidden=true,3500)};
 const save=()=>{clearTimeout(T);T=setTimeout(()=>{try{localStorage.setItem('ult_local',JSON.stringify(pick()))}catch(e){}DIRTY=true;estado()},300)};
@@ -275,16 +280,16 @@ function rPartido(){
   :`<div class="ex"><b>${fin.rival?'vs '+esc(fin.rival):'Rival por confirmar'}</b></div><p class="mut">${fin.fecha?esc(fmtD(fin.fecha)):'Fecha por confirmar'}${fin.hora?', '+esc(fin.hora):''}${fin.lugar?', '+esc(fin.lugar):''}</p>${fin.esq?`<p class="mut">Esquema rival: ${esc(fin.esq)}</p>`:''}`;
  const showB=RV&&!!fin.esq;
  let B=[];
- if(showB){if(EDIT&&!S.rv)S.rv=shape(fin.esq);B=S.rv||shape(fin.esq)}
+ if(showB){B=rvGet(M);if(EDIT&&!S.rv[M])S.rv[M]=clone(B)}
  const fr={A:clone(S.pos[M]||base),B:clone(B)};
  const drag=EDIT?[...(MOVA?['A']:[]),...(showB&&MOVB?['B']:[])]:[];
  mountPitch($('p-pitch'),fr,{names:nm.map(j=>j?.n),hl,drag,onChange:()=>{
   if(MOVA){S.pos[M]=JSON.stringify(fr.A)===JSON.stringify(base)?null:clone(fr.A)}
-  if(showB&&MOVB)S.rv=clone(fr.B);
+  if(showB&&MOVB)S.rv[M]=clone(fr.B);
   save()}});
  const hint=[];
  if(hl>=0)hint.push(`Tu posición: ${K[hl].replace(/\d/,'')}.`);
- if(showB&&!EDIT)hint.push(`Rival en ${fin.esq}, posiciones referenciales.`);
+ if(showB&&!EDIT)hint.push(`Rival en ${fin.esq} ${M==='of'?'defendiendo':'atacando'}, posiciones referenciales.`);
  if(EDIT)hint.push('Arrastra las fichas con el dedo.');
  $('p-yo').textContent=hint.join(' ');
  $('p-ed').hidden=!EDIT;
@@ -331,7 +336,7 @@ $('p-info').onchange=e=>{
  let v=e.target.value.trim();
  if(f==='esq'){
   if(v&&!/^\d(-\d){1,4}$/.test(v)){flash('Esquema inválido. Usa números separados por guiones, por ejemplo 1-3-3-1.');e.target.value=fin.esq||'';return}
-  if(v!==(fin.esq||'')){S.rv=null;if(!v)RV=false;$('rv').classList.toggle('on',RV)}
+  if(v!==(fin.esq||'')){S.rv={of:null,df:null};if(!v)RV=false;$('rv').classList.toggle('on',RV)}
  }
  if(v)fin[f]=v;else delete fin[f];
  $('rv').hidden=!fin.esq;
@@ -339,13 +344,10 @@ $('p-info').onchange=e=>{
 $('mv-a').onclick=()=>{MOVA=!MOVA;rPartido()};
 $('mv-b').onclick=()=>{MOVB=!MOVB;rPartido()};
 $('pos-reset').onclick=()=>{S.pos[M]=null;save();rPartido()};
-$('rv-reset').onclick=()=>{S.rv=fin.esq?shape(fin.esq):null;save();rPartido()};
+$('rv-reset').onclick=()=>{S.rv[M]=null;save();rPartido()};
 
 /* ---------- Tabla ---------- */
 function rTabla(){
- $('t-cap').textContent=liga.nombre||'';
- const t=tabla.map(r=>({...r,pj:r.g+r.e+r.p,pts:r.pts??liga.pv*r.g+r.e,dif:r.gf-r.gc}));
- $('t-tabla').innerHTML=t.length?`<table><tr><th>#</th><th>Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>DG</th><th>Pts</th></tr>${t.map((r,i)=>`<tr${/ultimita/i.test(r.eq)?' class="me"':''}><td>${i+1}</td><td>${esc(r.eq)}${r.eq===fin.rival?' <em>Próximo rival</em>':''}</td><td>${r.pj}</td><td>${r.g}</td><td>${r.e}</td><td>${r.p}</td><td>${r.dif}</td><td><b>${r.pts}</b></td></tr>`).join('')}</table>`:'<p class="mut">La tabla aún no está cargada.</p>';
  const f=[...fix].sort((a,b)=>a.f.localeCompare(b.f));
  $('t-fix').innerHTML=f.length?f.map(m=>`<div class="card"><p class="mut">${esc(fmtD(m.f))}${m.h?', '+esc(m.h):''}${m.lugar?', '+esc(m.lugar):''}</p><div class="ex"><b>${esc(m.l)} vs ${esc(m.v)}</b><b>${m.r?esc(m.r):''}</b></div></div>`).join(''):'<p class="mut">El fixture aún no está cargado.</p>';rCopa()}
 
@@ -357,15 +359,17 @@ function rCopa(){
  const h2h=(x,y)=>{const d=(copa.desempate||[]).find(e=>(e.a===x&&e.b===y)||(e.a===y&&e.b===x));return d?d.g:null};
  const E=copa.llaves.map(([x,y])=>{
   let gx=0,gy=0,np=0,pen=null;
-  fix.filter(m=>(m.l===x&&m.v===y)||(m.l===y&&m.v===x)).sort((a,b)=>a.f.localeCompare(b.f)).forEach(m=>{const g=gol(m.r);if(!g)return;const q=m.l===x?g:[g[1],g[0]];gx+=q[0];gy+=q[1];np++;if(m.pen)pen=m.pen});
-  const o={x,y,gx,gy,np,ok:false};
+  const G=fix.filter(m=>(m.l===x&&m.v===y)||(m.l===y&&m.v===x)).sort((a,b)=>a.f.localeCompare(b.f));
+  G.forEach(m=>{const g=gol(m.r);if(!g)return;const q=m.l===x?g:[g[1],g[0]];gx+=q[0];gy+=q[1];np++;if(m.pen)pen=m.pen});
+  const o={x,y,gx,gy,np,ok:false,g:G};
   if(np===0)o.t='Aún no se juega.';
   else if(np===1){const d=gx-gy;if(d===0)o.t='Global empatado. La vuelta define; si sigue igual, a penales.';else{const tr=d>0?y:x,k=Math.abs(d);o.t=`${tr} necesita ganar la vuelta por más de ${k} gol${k>1?'es':''} para pasar. Si gana por ${k}, va a penales.`}}
   else if(gx!==gy){o.ok=true;o.w=gx>gy?x:y;o.l=gx>gy?y:x;o.d=-Math.abs(gx-gy);o.t=`Pasa ${o.w}.`}
   else if(pen){o.ok=true;o.w=pen;o.l=pen===x?y:x;o.d=0;o.t=`Global empatado. Pasa ${pen} por penales.`}
   else o.t='Global empatado: se define a penales.';
   return o});
- const cards=E.map(o=>`<div class="card"><div class="ex"><b>${esc(o.x)} vs ${esc(o.y)}</b><b>${o.np?o.gx+' - '+o.gy:'-'}</b></div><p class="mut">${esc(o.t)}</p></div>`).join('');
+ const fc=f=>new Date(f+'T12:00:00').toLocaleDateString('es-CL',{day:'numeric',month:'short'});
+ const cards=E.map(o=>`<div class="card"><div class="ex"><b>${esc(o.x)} vs ${esc(o.y)}</b><b>${o.np?o.gx+' - '+o.gy:'-'}</b></div>${o.g.map((m,i)=>`<p class="mut">${o.g.length>1?(i?'Vuelta':'Ida'):'Partido'} · ${esc(fc(m.f))}: ${esc(m.l)} ${m.r?'<b>'+esc(m.r)+'</b>':'vs'} ${esc(m.v)}</p>`).join('')}<p>${esc(o.t)}</p></div>`).join('');
  let mp;
  if(E.every(o=>o.ok)){
   const L=E.map(o=>({eq:o.l,d:o.d})).sort((p,q)=>(q.d-p.d)||(h2h(p.eq,q.eq)===p.eq?-1:h2h(p.eq,q.eq)===q.eq?1:0));
@@ -374,7 +378,7 @@ function rCopa(){
  else mp='<p class="mut">El cuarto semifinalista (mejor perdedor) se conoce cuando terminen las tres llaves.</p>';
  const dt=(copa.desempate||[]).length?`<details><summary>Desempate entre perdedores (fase regular)</summary><table><tr><th>Cruce</th><th>Resultado</th><th>Gana</th></tr>${copa.desempate.map(e=>`<tr><td>${esc(e.a)} – ${esc(e.b)}</td><td>${esc(e.r)}</td><td>${e.g?esc(e.g):'Sin desempate'}</td></tr>`).join('')}</table></details>`:'';
  const rg=(copa.reglas||[]).length?`<details><summary>Reglas</summary><ul>${copa.reglas.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></details>`:'';
- box.innerHTML=`<p class="mut">${esc(copa.nombre||'')}</p>${cards}<div class="card">${mp}${rg}${dt}</div>`}
+ box.innerHTML=`${cards}<div class="card">${mp}${rg}${dt}</div>`}
 
 /* ---------- Asistencia ---------- */
 const hoy=new Date();hoy.setHours(12,0,0,0);
@@ -520,7 +524,7 @@ function dataset(){return{copa,liga,jug,fin:{...fin,asig:S.asig},tabla,fix,asig:
 function aplicar(d){
  if(d.liga)liga=d.liga;if(d.jug)jug=d.jug;if(d.fin)fin=d.fin;if(d.tabla)tabla=d.tabla;if(d.fix)fix=d.fix;if('copa' in d)copa=d.copa;
  if(d.asig)S.asig=d.asig;else if(d.fin&&d.fin.asig)S.asig={...d.fin.asig};
- if('rv' in d)S.rv=d.rv;
+ if('rv' in d)S.rv=rvNorm(d.rv);
  if(d.pos)S.pos={of:d.pos.of||null,df:d.pos.df||null};
  if(d.asist)S.asist=d.asist;
  if(d.jugadas)S.jugadas=d.jugadas.map(norm)}
