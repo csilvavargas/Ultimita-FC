@@ -167,10 +167,11 @@ const BUILT=[
 const defLab=i=>i<8?K[i].replace(/\d/,''):String(i+1);
 const defLabB=i=>String(i+1);
 function norm(p,i){
- const o={id:p.id||'s'+i,c:p.c||'def',t:p.t||'Jugada',d:p.d||'',b:p.b,L:p.L,LB:p.LB};
+ const o={id:p.id||'s'+i,c:p.c||'def',t:p.t||'Jugada',d:p.d||'',b:p.b,L:p.L,LB:p.LB,nr:p.nr};
  if(p.steps&&p.steps.length)o.steps=p.steps.map(s=>({A:s.A||[],B:s.B||[],mv:s.mv||[],ball:s.ball||null,n:s.n||''}));
  else{o.steps=[{A:p.A||[],B:p.B||[],mv:p.mv||[],ball:p.ball||null,n:''}];if(!o.L&&o.steps[0].A.length!==8)o.L=o.steps[0].A.map((_,j)=>String(j+1))}
- if(!o.b)delete o.b;if(!o.L)delete o.L;if(!o.LB)delete o.LB;
+ if(!o.b)delete o.b;if(!o.L)delete o.L;if(!o.LB)delete o.LB;if(!o.nr)delete o.nr;
+ if(!o.nr&&o.c!=='bd'&&o.steps.every(s=>!s.B.length)&&o.steps[0].A.length===8)o.steps.forEach(rivFill);
  return o}
 const shape=s=>{const d=s.split('-').map(Number);return d.flatMap((n,k)=>Array.from({length:n},(_,i)=>[(i+1)/(n+1),.07+k*(.55/Math.max(1,d.length-1))]))};
 /* Rival por fase: con balón nuestro defiende (bloque bajo/medio); sin balón nuestro ataca (líneas más arriba) */
@@ -179,6 +180,11 @@ const shapeP=(s,m)=>{const d=s.split('-').map(Number),n=d.length,v=NIV[m]||NIV.o
  return d.flatMap((c,k)=>{const y=k===0?v.gk:(n<=2?v.d:v.d+(k-1)*(v.f-v.d)/(n-2));return Array.from({length:c},(_,i)=>[(i+1)/(c+1),y])})};
 const rvNorm=r=>(r&&!Array.isArray(r)&&typeof r==='object')?{of:r.of||null,df:r.df||null}:{of:null,df:null};
 const rvGet=m=>{const b=shapeP(fin.esq,m),c=S.rv[m];return c&&c.length===b.length?c:b};
+const CUBRE0=fin.cubre||{};
+const rivEsq=()=>{const e=fin.esq;return e&&/^\d(-\d){1,4}$/.test(e)&&e.split('-').reduce((a,b)=>a+ +b,0)===8?e:'1-3-2-2'};
+const dist8=(P,Q)=>P.reduce((s,p,i)=>s+(Q[i]?Math.hypot(p[0]-Q[i][0],p[1]-Q[i][1]):0),0);
+const rivFase=A=>dist8(A,OF)<=dist8(A,DF)?'of':'df';
+const rivFill=s=>{s.B=shapeP(rivEsq(),rivFase(s.A))};
 const CAT=[['def','Fase defensiva'],['of','Fase ofensiva'],['bas','Basculaciones'],['bd','Balón detenido']];
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const dseg=(x,y,m)=>{const[a,b,c,d]=m,dx=c-a,dy=d-b,t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-(a+t*dx),y-(b+t*dy))};
@@ -187,7 +193,9 @@ ED=yo==='dt';
 const S={asig:{...fin.asig},rv:{of:null,df:null},pos:{of:null,df:null},asist:clone(asist.sesiones||[]),jugadas:(extra.length?extra:BUILT).map(norm)};
 const pick=()=>({fin:{...fin,asig:S.asig},asig:S.asig,rv:S.rv,pos:S.pos,asist:S.asist,jugadas:S.jugadas});
 const flash=t=>{const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(flash.t);flash.t=setTimeout(()=>e.hidden=true,3500)};
-const save=()=>{clearTimeout(T);T=setTimeout(()=>{try{localStorage.setItem('ult_local',JSON.stringify(pick()))}catch(e){}DIRTY=true;estado()},300)};
+const flushSave=()=>{clearTimeout(T);try{localStorage.setItem('ult_local',JSON.stringify(pick()))}catch(e){}DIRTY=true;estado()};
+const save=()=>{clearTimeout(T);T=setTimeout(flushSave,300)};
+addEventListener('pagehide',()=>{if(T&&ED)flushSave()});
 
 /* ---------- Cancha ---------- */
 const FIELD='<rect width="240" height="360" fill="#14804a"/><g fill="none" stroke="#fff" stroke-width="1.5" opacity=".8"><rect x="4" y="4" width="232" height="352"/><line x1="4" x2="236" y1="180" y2="180"/><circle cx="120" cy="180" r="30"/><rect x="80" y="4" width="80" height="34"/><rect x="80" y="322" width="80" height="34"/></g>';
@@ -274,7 +282,7 @@ function setRole(){
 
 /* ---------- Partido ---------- */
 function rPartido(){
- const base=M==='of'?OF:DF,asig=S.asig,nm=K.map(q=>byId(asig[q])),hl=K.findIndex(q=>asig[q]&&asig[q]===yo),cq=(fin.cubre||{})[yo],hl2=hl>=0?hl:(cq?K.indexOf(cq):-1);
+ const base=M==='of'?OF:DF,asig=S.asig,nm=K.map(q=>byId(asig[q])),hl=K.findIndex(q=>asig[q]&&asig[q]===yo),cq=(fin.cubre||CUBRE0)[yo],hl2=hl>=0?hl:(cq?K.indexOf(cq):-1);
  $('p-info').innerHTML=EDIT
   ?`<b>Datos del partido</b><label>Rival<input data-f="rival" value="${esc(fin.rival||'')}"></label><label>Fecha<input type="date" data-f="fecha" value="${esc(fin.fecha||'')}"></label><label>Hora<input data-f="hora" placeholder="12:00 hrs" value="${esc(fin.hora||'')}"></label><label>Lugar<input data-f="lugar" value="${esc(fin.lugar||'')}"></label><label>Esquema rival (ej.: 1-3-3-1)<input data-f="esq" placeholder="1-3-3-1" value="${esc(fin.esq||'')}"></label>`
   :`<div class="ex"><b>${fin.rival?'vs '+esc(fin.rival):'Rival por confirmar'}</b></div><p class="mut">${fin.fecha?esc(fmtD(fin.fecha)):'Fecha por confirmar'}${fin.hora?', '+esc(fin.hora):''}${fin.lugar?', '+esc(fin.lugar):''}</p>${fin.esq?`<p class="mut">Esquema rival: ${esc(fin.esq)}</p>`:''}`;
@@ -457,7 +465,7 @@ function rEd(){
 <div class="row" id="e-m">${[['mover','Mover'],['flecha','Flecha'],['pase','Pase'],['texto','Etiqueta'],['borrar','Borrar']].map(([k,n])=>`<button data-m="${k}" class="${EO.mode===k?'on':''}">${n}</button>`).join('')}</div>
 <p class="mut" id="e-h">${HINT[EO.mode]}</p>
 <div id="e-p"></div>
-<div class="row"><button data-a="aj">+ Jugador</button><button data-a="ar">+ Rival</button><button data-a="ba">Balón</button><button data-a="of">1-2-3-1-1</button><button data-a="df">1-3-1-2-1</button></div>
+<div class="row"><button data-a="aj">+ Jugador</button><button data-a="ar">+ Rival</button><button data-a="rd">8 rivales defienden</button><button data-a="ra">8 rivales atacan</button><button data-a="ba">Balón</button><button data-a="of">1-2-3-1-1</button><button data-a="df">1-3-1-2-1</button></div>
 <div class="row"><button data-a="cf">Borrar flechas</button>${EK>0?'<button data-a="auto">Flechas desde el paso anterior</button>':''}${EP.steps.length>1?'<button data-a="dp">Eliminar paso</button><button data-a="pl">Reproducir</button>':''}</div>
 <div class="row"><button class="pri" data-a="ok">Listo</button><button data-a="del">Eliminar jugada</button></div>`;
  mountEdPitch()}
@@ -465,7 +473,7 @@ function mountEdPitch(){
  const o={mode:EO.mode,drag:['A','B','ball'],onChange:save,
   onDelete:(k,i)=>{
    if(k==='A'){ensureL();EP.L.splice(i,1)}else{ensureLB();EP.LB.splice(i,1)}
-   EP.steps.forEach(q=>q[k].splice(i,1))},
+   EP.steps.forEach(q=>q[k].splice(i,1));if(k==='B'&&!EP.steps.some(q=>q.B.length))EP.nr=1},
   onLabel:(k,i,done)=>{
    const cur=k==='A'?((EP.L&&EP.L[i])||defLab(i)):((EP.LB&&EP.LB[i])||defLabB(i));
    const v=prompt('Etiqueta de la ficha (máx. 4 letras):',cur);if(v===null)return;
@@ -499,7 +507,8 @@ $('j-edit').onclick=e=>{
  if(a==='pl'){
   runPlay(EP,$('e-p'),k=>{const h=$('e-h');if(h)h.textContent=`Reproduciendo: paso ${k+1} de ${EP.steps.length}${EP.steps[k].n?' · '+EP.steps[k].n:''}`},()=>{$('e-h').textContent=HINT[EO.mode];mountEdPitch()});return}
  if(a==='aj'){if(EP.L)EP.L.push(String(EP.steps[0].A.length+1));EP.steps.forEach(q=>q.A.push([.5,.6]))}
- if(a==='ar'){if(EP.LB)EP.LB.push(String((EP.steps[0].B||[]).length+1));EP.steps.forEach(q=>(q.B=q.B||[]).push([.5,.3]))}
+ if(a==='rd'||a==='ra'){const f=shapeP(rivEsq(),a==='rd'?'of':'df');cur.B=clone(f);EP.steps.forEach(q=>{if((q.B||[]).length!==8)q.B=clone(f)});if(EP.LB)EP.LB=f.map((_,i)=>String(i+1));delete EP.nr}
+ if(a==='ar'){delete EP.nr;if(EP.LB)EP.LB.push(String((EP.steps[0].B||[]).length+1));EP.steps.forEach(q=>(q.B=q.B||[]).push([.5,.3]))}
  if(a==='ba')cur.ball=cur.ball?null:[.5,.5];
  if(a==='of')OF.forEach((q,i)=>{if(cur.A[i])cur.A[i]=[...q]});
  if(a==='df')DF.forEach((q,i)=>{if(cur.A[i])cur.A[i]=[...q]});
