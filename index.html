@@ -283,7 +283,7 @@ function rPartido(){
  if(showB){B=rvGet(M);if(EDIT&&!S.rv[M])S.rv[M]=clone(B)}
  const fr={A:clone(S.pos[M]||base),B:clone(B)};
  const drag=EDIT?[...(MOVA?['A']:[]),...(showB&&MOVB?['B']:[])]:[];
- mountPitch($('p-pitch'),fr,{names:nm.map(j=>j?.n),hl,drag,onChange:()=>{
+ mountPitch($('p-pitch'),fr,{names:ED?nm.map(j=>j?.n):[],hl,drag,onChange:()=>{
   if(MOVA){S.pos[M]=JSON.stringify(fr.A)===JSON.stringify(base)?null:clone(fr.A)}
   if(showB&&MOVB)S.rv[M]=clone(fr.B);
   save()}});
@@ -296,6 +296,10 @@ function rPartido(){
  $('mv-b').hidden=!showB;$('rv-reset').hidden=!showB;
  $('mv-a').classList.toggle('on',MOVA);$('mv-b').classList.toggle('on',MOVB);
  const conv=fin.suplentes?new Set([...Object.values(fin.asig||{}),...fin.suplentes]):null,sup=jug.filter(j=>!Object.values(asig).includes(j.id)&&(!conv||conv.has(j.id)));
+ if(!ED){
+  const ids=conv?[...conv]:jug.map(j=>j.id),L=ids.map(byId).filter(Boolean).sort((a,b)=>a.n.localeCompare(b.n,'es'));
+  $('p-lista').innerHTML='<b>Convocados</b><p class="mut">'+L.map(j=>esc(j.n)).join(', ')+'</p><p class="mut">La alineación se define en el partido: aquí solo se muestran las posiciones.</p>';
+  rInstr(hl);return}
  $('p-lista').innerHTML='<b>Titulares</b>'+K.map((q,i)=>EDIT
   ?`<div class="ex"><span>${q.replace(/\d/,'')}</span><select data-k="${q}" aria-label="${q}"><option value="">Por definir</option>${jug.map(j=>`<option value="${j.id}"${asig[q]===j.id?' selected':''}>${esc(j.n)}</option>`).join('')}</select></div>`
   :`<div class="ex${nm[i]?.id===yo?' me':''}"><span>${q.replace(/\d/,'')}</span><span>${esc(nm[i]?.n||'Por definir')}</span></div>`).join('')
