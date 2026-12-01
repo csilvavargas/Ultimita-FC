@@ -55,3 +55,6 @@ Los carga Claude. Pásale los datos y el `data.json` actual, y te devuelve uno a
 ## Instrucciones por posición
 En la pestaña Partido, bajo la alineación, cada jugador ve las instrucciones de su posición abiertas (elige su nombre en «Soy…»). Quien no elige nombre las ve todas.
 El DT las edita con «Soy… → DT»: una instrucción por línea, con el formato «Momento: texto». Se publican igual que el resto de los datos.
+
+## Copa de Oro
+En la pestaña Tabla aparece el bloque «Copa de Oro»: llaves, global, qué necesita cada rival y, cuando terminan las tres llaves, los semifinalistas. Todo sale del bloque "copa" y de los resultados de "fix" en data.json. Si una llave se define a penales, agrega "pen":"Equipo ganador" en el partido de vuelta dentro de "fix".
